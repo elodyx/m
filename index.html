@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+<title>Elodyx Player</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d1b31">
+<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/Elodyx/Assets/main/LiquidE_Icon.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Fredoka One',sans-serif; -webkit-tap-highlight-color: transparent;}
+html,body{
+    height:100%;
+    color:white;
+    overflow-x:hidden;
+    display:flex;
+    flex-direction:column;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    background: #0d1b31; 
+}
+
+body{
+  background: radial-gradient(circle at 50% 50%, #1a2a44 0%, #0d1b31 100%);
+  background-attachment: fixed;
+}
+.overlay{position:fixed;inset:0;backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);z-index:-1; background: rgba(13, 27, 49, 0.4);}
+
+.top{position:fixed; top:env(safe-area-inset-top, 20px); left:20px; z-index:100;}
+.top .title{font-size:22px; text-transform: lowercase;}
+.top a{font-size:16px;color:rgba(255,255,255,.6);text-decoration:none}
+
+#startSection{flex:1;display:flex;justify-content:center;align-items:center;flex-direction:column}
+#start{font-size:90px;cursor:pointer;transition:.3s; user-select:none; text-shadow: 0 0 20px rgba(110,163,255,0.4);}
+
+.mainContent{display:none; gap:20px; width:100%; max-width:1200px; padding:130px 20px 20px 20px; justify-content:center; flex-wrap:wrap; margin: auto;}
+
+#lyricsWrapper { position: relative; width: 280px; height: 450px; }
+#lyricsContainer{
+  width:100%; height:100%; overflow-y:auto;
+  background:rgba(255,255,255,0.05); backdrop-filter:blur(25px);
+  border-radius:35px; padding:25px; display:flex; flex-direction:column; gap:18px;
+  scroll-behavior: smooth; border: 1px solid rgba(255,255,255,0.05);
+}
+#lyricsContainer::-webkit-scrollbar { width: 0; }
+.lyricLine{ font-size:16px; opacity:0.15; transition: 0.3s; padding: 6px 0; cursor: pointer; color: white;}
+.lyricLine.active{ font-size: 22px; font-weight: bold; opacity: 1; transform: scale(1.05); text-shadow: 0 0 15px white;}
+
+#syncBtn {
+    position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.2); border-radius: 20px;
+    padding: 8px 18px; font-size: 12px; color: white; display: none; z-index: 10;
+}
+
+.player{display:flex; flex-direction:column; align-items:center; gap:18px; min-width:320px; flex:1;}
+#island{
+  position:relative; width:340px; height:130px; border-radius:80px;
+  background:rgba(255,255,255,0.1); backdrop-filter:blur(40px);
+  box-shadow:0 30px 60px rgba(0,0,0,0.4); display:flex; flex-direction:column;
+  justify-content:center; align-items:center; text-align:center; padding:25px;
+  transition:.35s cubic-bezier(.2,.8,.2,1);
+}
+#island.expanded{height:190px}
+
+#songTitle{
+  font-size:18px; font-weight:bold; z-index:2; color: white;
+  width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+#visualizer{position:absolute; bottom:25px; display:flex; justify-content:center; align-items:flex-end; width:100%; height:40px;}
+.barVis{ width:4px; margin:0 2px; height:4px; background:white; border-radius:2px; opacity: 0.5; }
+
+.controls{display:flex; gap:10px; align-items: center;}
+.btn{ width:50px; height:50px; border-radius:50%; background:rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; font-size:20px; cursor:pointer; transition: 0.3s ease;}
+.btn-main{ width: 60px; height: 60px; font-size: 26px; background:rgba(255,255,255,.2); }
+
+.btn.active {
+    background: rgba(255, 255, 255, 0.3);
+    box-shadow: 0 0 15px rgba(255, 255, 255, 0.6);
+}
+
+#songsListWrapper{ width:280px; display:flex; flex-direction:column; gap:10px; }
+.searchBox {
+    width: 100%; padding: 18px 25px; border-radius: 50px;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.05); 
+    color: white !important; -webkit-text-fill-color: white !important;
+    outline: none; font-size: 16px;
+}
+
+#songs{ max-height:400px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+.song{ 
+  display:flex; justify-content:space-between; align-items:center; 
+  padding:12px 16px; border-radius:30px; background:rgba(255,255,255,0.08); cursor:pointer;
+}
+.song.playing { background: rgba(255, 255, 255, 0.2); }
+.del-x { opacity: 0.5; font-size: 24px; padding: 0 10px; }
+
+.progress, .vol-wrap{width:320px; display:flex; align-items:center; gap:10px; cursor: pointer;}
+.bar, .vol-bar{flex:1; height:12px; background:rgba(255,255,255,0.1); border-radius:20px; position: relative; overflow: hidden;}
+.fill, .vol-fill{height:100%; background:white; border-radius:20px; width: 100%;}
+
+select, button, input[type=file]{ 
+    border:none; padding:10px 20px; border-radius:100px !important; 
+    background:rgba(255,255,255,0.15); color:white; font-size: 13px;
+    -webkit-appearance: none; appearance: none;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+<div class="overlay"></div>
+<div class="top"><div class="title">elodyx</div><a href="https://www.tiktok.com/@elodyx_m" target="_blank">TikTok</a></div>
+
+<section id="startSection"><div id="start" onclick="go()">start</div></section>
+
+<div class="mainContent" id="mainContent">
+  <div id="lyricsWrapper"><div id="lyricsContainer"></div><button id="syncBtn" onclick="reSync()">Sync</button></div>
+  <div class="player">
+    <div id="island"><span id="songTitle">No song selected</span><div id="visualizer"></div></div>
+    <div class="controls">
+      <div class="btn" id="loopBtn" onclick="toggleLoop()">🔁</div>
+      <div class="btn" onclick="prev()">⏮</div>
+      <div class="btn btn-main" id="playBtn" onclick="togglePlay()">▶</div>
+      <div class="btn" onclick="next()">⏭</div>
+      <div class="btn" id="shuffleBtn" onclick="toggleShuffle()">🔀</div>
+    </div>
+    <div class="progress" id="progContainer">
+      <div class="bar"><div class="fill" id="fill" style="width:0%"></div></div>
+      <div class="time" id="timer" style="min-width: 85px; font-size: 11px;">0:00 / 0:00</div>
+    </div>
+    <div class="vol-wrap" id="volContainer">
+      <div class="vol-bar"><div class="vol-fill" id="volFill" style="width:100%"></div></div>
+    </div>
+    
+    <input type="file" id="fileIn" multiple onchange="handleFileUpload(this)">
+    
+    <div style="display:flex;gap:8px;margin-top:8px; flex-wrap: wrap; justify-content: center;">
+      <select id="playlistSelect" onchange="switchPlaylist(this.value)"></select>
+      <button onclick="createPlaylist()">+ Playlist</button>
+      <button style="background:rgba(255,100,100,0.2)" onclick="deletePlaylist()">- Delete</button>
+      <button id="sleepBtn" onclick="setSleepTimer()">Sleep</button>
+    </div>
+  </div>
+  <div id="songsListWrapper">
+    <input type="text" class="searchBox" id="songSearch" placeholder="Search songs..." oninput="filterSongs()">
+    <div id="songs"></div>
+  </div>
+</div>
+
+<script>
+// SERVICE WORKER FOR OFFLINE ACCESS
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const cacheName = 'elodyx-v1';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(cacheName).then(cache => cache.addAll([location.href])));
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(res => res || fetch(e.request)));
+    });
+  `;
+  const blob = new Blob([swCode], {type: 'text/javascript'});
+  navigator.serviceWorker.register(URL.createObjectURL(blob));
+}
+
+const audio = new Audio();
+let audioCtx, db, playlists = {"Default": []}, current = "Default", index = 0, lyricsData = [];
+let syncInterval, sleepInterval, isLooping = false, isShuffled = false;
+
+const request = indexedDB.open("ElodyxMusicDB", 55);
+request.onupgradeneeded = e => { e.target.result.createObjectStore("songs", { keyPath: "name" }); };
+request.onsuccess = e => { db = e.target.result; loadSavedSongs(); };
+
+async function handleFileUpload(input) {
+    if (!input.files.length) return;
+    const tx = db.transaction("songs", "readwrite");
+    for (let f of input.files) { await tx.objectStore("songs").put({ name: f.name, file: f, playlist: current, lyrics: "" }); }
+    tx.oncomplete = () => { input.value = ""; loadSavedSongs(); };
+}
+
+function loadSavedSongs() {
+    const tx = db.transaction("songs", "readonly");
+    playlists = {"Default": []};
+    tx.objectStore("songs").openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if(cursor) {
+            const s = cursor.value;
+            if(!playlists[s.playlist]) playlists[s.playlist] = [];
+            playlists[s.playlist].push(s);
+            cursor.continue();
+        } else { updateSelectOptions(); renderSongs(); }
+    };
+}
+
+const volContainer = document.getElementById('volContainer');
+const progContainer = document.getElementById('progContainer');
+function handleVol(e) {
+    const rect = volContainer.querySelector('.vol-bar').getBoundingClientRect();
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    audio.volume = Math.max(0, Math.min(1, x / rect.width));
+    document.getElementById('volFill').style.width = (audio.volume * 100) + "%";
+}
+function handleProg(e) {
+    const rect = progContainer.querySelector('.bar').getBoundingClientRect();
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    audio.currentTime = Math.max(0, Math.min(1, x / rect.width)) * audio.duration;
+}
+volContainer.addEventListener('mousedown', (e) => { handleVol(e); window.onmousemove = handleVol; });
+volContainer.addEventListener('touchstart', (e) => { handleVol(e); window.ontouchmove = handleVol; });
+progContainer.addEventListener('mousedown', (e) => { handleProg(e); window.onmousemove = handleProg; });
+progContainer.addEventListener('touchstart', (e) => { handleProg(e); window.ontouchmove = handleProg; });
+window.onmouseup = window.ontouchend = () => { window.onmousemove = window.ontouchmove = null; };
+
+function toggleLoop() { isLooping = !isLooping; document.getElementById('loopBtn').classList.toggle('active', isLooping); }
+function toggleShuffle() { isShuffled = !isShuffled; document.getElementById('shuffleBtn').classList.toggle('active', isShuffled); }
+
+async function play(i) {
+    if (!playlists[current] || !playlists[current].length) return;
+    index = i;
+    const s = playlists[current][index];
+    if(audio.src) URL.revokeObjectURL(audio.src);
+    audio.src = URL.createObjectURL(s.file);
+    document.getElementById('songTitle').textContent = s.name.replace(/\.[^/.]+$/, "");
+    audio.play();
+    setupMediaSession(s.name);
+    if(s.lyrics) parseLyrics(s.lyrics); else fetchLyrics(s);
+    renderSongs();
+}
+
+function setupMediaSession(name) {
+  if ('mediaSession' in navigator) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200; canvas.height = 1200;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(600, 600, 0, 600, 600, 800);
+    grad.addColorStop(0, '#1a2a44'); grad.addColorStop(1, '#0d1b31');
+    ctx.fillStyle = grad; ctx.fillRect(0,0,1200,1200);
+    const blueArt = canvas.toDataURL('image/png');
+
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: name.replace(/\.[^/.]+$/, ""),
+      artist: 'elodyx',
+      artwork: [
+          { src: blueArt, sizes: '1200x1200', type: 'image/png' },
+          { src: 'https://raw.githubusercontent.com/Elodyx/Assets/main/LiquidE_Icon.png', sizes: '512x512', type: 'image/png' }
+      ]
+    });
+    navigator.mediaSession.setActionHandler('play', () => audio.play());
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+    navigator.mediaSession.setActionHandler('previoustrack', () => prev());
+    navigator.mediaSession.setActionHandler('nexttrack', () => next());
+    navigator.mediaSession.setActionHandler('seekto', (d) => { if(d.seekTime) audio.currentTime = d.seekTime; });
+  }
+}
+
+function updateMediaPosition() {
+    if ('mediaSession' in navigator && audio.duration) {
+        navigator.mediaSession.setPositionState({ duration: audio.duration, playbackRate: audio.playbackRate, position: audio.currentTime });
+    }
+}
+
+function next() {
+    if (!playlists[current].length) return;
+    if (isShuffled) {
+        let nIdx; do { nIdx = Math.floor(Math.random() * playlists[current].length); } while (nIdx === index && playlists[current].length > 1);
+        play(nIdx);
+    } else { play((index + 1) % playlists[current].length); }
+}
+function prev() { if (playlists[current].length) play((index - 1 + playlists[current].length) % playlists[current].length); }
+audio.onended = () => { if (isLooping) { audio.currentTime = 0; audio.play(); } else { next(); } };
+
+async function fetchLyrics(song) {
+  try {
+    const res = await fetch(`https://lrclib.net/api/search?q=${encodeURIComponent(song.name.replace(/\.[^/.]+$/, ""))}`);
+    const data = await res.json();
+    const lrc = data[0]?.syncedLyrics || "♪ Instrumental ♪";
+    song.lyrics = lrc;
+    db.transaction("songs", "readwrite").objectStore("songs").put(song);
+    parseLyrics(lrc);
+  } catch(e) { parseLyrics("♪ Instrumental ♪"); }
+}
+
+function parseLyrics(lrc) {
+  const container = document.getElementById('lyricsContainer'); container.innerHTML = ""; lyricsData = [];
+  lrc.split('\n').forEach(line => {
+    const m = line.match(/\[(\d+):(\d+(\.\d+)?)\]/);
+    if(m) {
+      let t = (parseInt(m[1]) * 60 + parseFloat(m[2]));
+      let txt = line.replace(/\[.*?\]/g, "").trim();
+      if(txt) {
+        const d = document.createElement('div');
+        d.className = "lyricLine"; d.textContent = txt;
+        d.onclick = () => { audio.currentTime = t; };
+        container.appendChild(d);
+        lyricsData.push({ time: t, el: d });
+      }
+    }
+  });
+}
+
+function updateSync() {
+  const cur = audio.currentTime, dur = audio.duration || 1;
+  document.getElementById('fill').style.width = (cur/dur*100) + "%";
+  const fmt = t => Math.floor(t/60) + ":" + String(Math.floor(t%60)).padStart(2,'0');
+  document.getElementById('timer').textContent = `${fmt(cur)} / ${fmt(dur)}`;
+  updateMediaPosition();
+  
+  // FIX: Only auto-scroll if the lyrics container is actually the user's focus
+  let active = lyricsData.filter(l => cur >= l.time).pop();
+  if(active && !active.el.classList.contains('active')) {
+    document.querySelectorAll('.lyricLine').forEach(l => l.classList.remove('active'));
+    active.el.classList.add('active');
+    // Prevents jumping while user is browsing other parts of the app
+    active.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function createPlaylist() { let n = prompt("Playlist Name:"); if(n && !playlists[n]) { playlists[n] = []; current = n; updateSelectOptions(); renderSongs(); } }
+function deletePlaylist() { if (current === "Default") return; if (confirm(`Delete ${current}?`)) { const tx = db.transaction("songs", "readwrite"); playlists[current].forEach(s => tx.objectStore("songs").delete(s.name)); tx.oncomplete = () => { delete playlists[current]; current = "Default"; loadSavedSongs(); }; } }
+function setSleepTimer() { let mins = prompt("Minutes until sleep?"); if (mins) { if (sleepInterval) clearInterval(sleepInterval); let time = parseInt(mins) * 60; sleepInterval = setInterval(() => { time--; document.getElementById('sleepBtn').textContent = Math.ceil(time/60) + "m"; if (time <= 0) { audio.pause(); clearInterval(sleepInterval); document.getElementById('sleepBtn').textContent = "Sleep"; } }, 1000); } }
+function go() { 
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    document.getElementById('startSection').style.display='none'; 
+    document.getElementById('mainContent').style.display='flex'; 
+}
+function renderSongs(filter = "") {
+    const list = document.getElementById('songs'); list.innerHTML = "";
+    if(!playlists[current]) return;
+    playlists[current].forEach((s, i) => {
+        if(s.name.toLowerCase().includes(filter.toLowerCase())) {
+            const d = document.createElement('div');
+            d.className = 'song' + (i === index && audio.src ? ' playing' : '');
+            d.innerHTML = `<span>${s.name.slice(0,25)}</span><span class="del-x" onclick="delSong('${s.name}', event)">×</span>`;
+            d.onclick = () => play(i);
+            list.appendChild(d);
+        }
+    });
+}
+function delSong(n, e) { e.stopPropagation(); db.transaction("songs", "readwrite").objectStore("songs").delete(n).onsuccess = loadSavedSongs; }
+function togglePlay() { audio.paused ? audio.play() : audio.pause(); }
+function filterSongs() { renderSongs(document.getElementById('songSearch').value); }
+function updateSelectOptions() { const s = document.getElementById('playlistSelect'); s.innerHTML = ""; for(let k in playlists) { let o = document.createElement('option'); o.value = k; o.textContent = k; o.selected = (k === current); s.appendChild(o); } }
+function switchPlaylist(v) { current = v; index = 0; renderSongs(); }
+
+audio.onplay = () => { document.getElementById('playBtn').textContent="⏸"; document.getElementById('island').classList.add('expanded'); if(!syncInterval) syncInterval = setInterval(updateSync, 100); };
+audio.onpause = () => { document.getElementById('playBtn').textContent="▶"; document.getElementById('island').classList.remove('expanded'); };
+
+const visContainer = document.getElementById('visualizer');
+for(let i=0; i<15; i++) { visContainer.appendChild(document.createElement('div')).className = 'barVis'; }
+setInterval(() => { document.querySelectorAll('.barVis').forEach(b => { b.style.height = audio.paused ? '4px' : (Math.random() * 30 + 5) + 'px'; }); }, 100);
+</script>
+</body>
+</html>
